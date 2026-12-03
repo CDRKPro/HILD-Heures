@@ -222,15 +222,17 @@ async function pull(){if(!CLOUD)return;
   rows.forEach(({id,data})=>{if(id==='config'){N.base=data.base||'07:00';N.users=data.users||[]}
    else if(id.startsWith('week:')){const[,u,k]=id.split(':');(N.weeks[u]=N.weeks[u]||{})[k]=data}
    else if(id.startsWith('plan:'))N.plan[id.slice(5)]=data});
-  S=N;synced={};Object.entries(toDocs()).forEach(([k,v])=>synced[k]=JSON.stringify(v));netErr=false;
+  netErr=false;
+  if(!N.users.length&&S.users.length){synced={};await push();return}
+  S=N;synced={};Object.entries(toDocs()).forEach(([k,v])=>synced[k]=JSON.stringify(v));
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
  catch(e){netErr=true}}
 async function push(){const D=toDocs(),rows=[];Object.entries(D).forEach(([id,data])=>{const j=JSON.stringify(data);if(synced[id]!==j)rows.push({id,data})});
  if(!rows.length)return;
  try{const r=await fetch(API(),{method:'POST',headers:{...H(),Prefer:'resolution=merge-duplicates'},body:JSON.stringify(rows)});if(!r.ok)throw r.status;
-  rows.forEach(x=>synced[x.id]=JSON.stringify(x.data));netErr=false}catch(e){netErr=true;showNet()}}
-function showNet(){let b=document.getElementById('net');if(!b){b=document.createElement('div');b.id='net';b.className='netbar';document.body.appendChild(b)}
- b.textContent='Pas de connexion : les changements seront envoyés dès que possible.';b.hidden=!netErr}
+  rows.forEach(x=>synced[x.id]=JSON.stringify(x.data));netErr=false}catch(e){netErr=true;showNet(e)}}
+function showNet(e){let b=document.getElementById('net');if(!b){b=document.createElement('div');b.id='net';b.className='netbar';document.body.appendChild(b)}
+ b.textContent=e?('Base en ligne : enregistrement impossible (code '+e+'). Vérifiez config.js et le script SQL dans Supabase.'):'Pas de connexion : les changements seront envoyés dès que possible.';b.hidden=!netErr}
 let realS=null,creator=false,cView='dir';
 const save=()=>{if(creator)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(CLOUD){clearTimeout(timer);timer=setTimeout(push,500)}};
 addEventListener('online',()=>{if(CLOUD)push()});
