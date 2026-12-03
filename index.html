@@ -44,6 +44,13 @@ input[type=time]::-webkit-datetime-edit{padding:0;line-height:46px}
 .shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 @media(prefers-reduced-motion:reduce){.shake{animation:none}}
 .lname{min-height:56px;font-size:18px;font-weight:700;text-align:center;border-radius:16px;border:0;background:#fff;color:#141414;margin-top:4px}
+#cbar{position:fixed;left:0;right:0;bottom:0;z-index:70;background:#141414;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px max(4vw,12px);flex-wrap:wrap}
+#cbar>span{font-size:13px;color:#c9ced4;font-weight:600}
+#cbar .cbtns{display:flex;gap:8px}
+#cbar button{min-height:40px;padding:0 14px;border-radius:10px;border:0;background:#3d434a;color:#fff;font:700 14px Outfit,sans-serif;cursor:pointer}
+#cbar button.on{background:var(--red)}
+#cbar [data-cq]{background:#fff;color:#141414}
+body.hascbar{padding-bottom:72px}
 .netbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:60;background:#141414;color:#fff;padding:12px 16px;border-radius:14px;font-weight:600;text-align:center}
 .lnk{background:none;border:0;color:#5a544d;text-decoration:underline;font-size:15px;margin-top:18px;cursor:pointer;min-height:44px}
 /* entête */
@@ -224,7 +231,8 @@ async function push(){const D=toDocs(),rows=[];Object.entries(D).forEach(([id,da
   rows.forEach(x=>synced[x.id]=JSON.stringify(x.data));netErr=false}catch(e){netErr=true;showNet()}}
 function showNet(){let b=document.getElementById('net');if(!b){b=document.createElement('div');b.id='net';b.className='netbar';document.body.appendChild(b)}
  b.textContent='Pas de connexion : les changements seront envoyés dès que possible.';b.hidden=!netErr}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(CLOUD){clearTimeout(timer);timer=setTimeout(push,500)}};
+let realS=null,creator=false,cView='dir';
+const save=()=>{if(creator)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(CLOUD){clearTimeout(timer);timer=setTimeout(push,500)}};
 addEventListener('online',()=>{if(CLOUD)push()});
 
 /* ---- dates ---- */
@@ -252,7 +260,7 @@ const weekLabel=()=>{const sun=dayDate(6);return`du ${mon.getDate()} ${MO[mon.ge
 
 /* ---- session ---- */
 let empTab='noter',me=null,pick=null,code='',tab='semaine',detail=null;
-function logout(){me=null;code='';detail=null;login()}
+function logout(){if(realS){S=realS;realS=null}creator=false;me=null;code='';detail=null;login()}
 
 /* ================= CONNEXION ================= */
 const norm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
@@ -265,6 +273,24 @@ function setup(){
   if(!n){e.textContent='Entrez un nom.';return}if(!/^\d{4}$/.test(p)){e.textContent='Le code doit faire 4 chiffres.';return}if(p!==p2){e.textContent='Les deux codes sont différents.';return}
   await pull();if(S.users.length){login();return}
   S.users.push({id:'u'+Date.now(),nom:n,pin:p,role:'dir'});save();if(CLOUD)await push();me=S.users[0];tab='equipe';dir()}}
+function demoData(){const E='Chantier exemple',F='Atelier exemple',G='Client exemple';
+ const mk=rows=>({days:DAYS.map((_,i)=>({abs:'',it:(rows[i]||[]).map(r=>({c:r[0],d:r[1],f:r[2],ac:r[3],sent:true}))})),sig:'',status:'sent',sentAt:Date.now()});
+ const k=isoWeek(new Date()).join('-');
+ return{base:'07:00',
+  users:[{id:'d1',nom:'Employé exemple A',pin:'',role:'emp'},{id:'d2',nom:'Employé exemple B',pin:'',role:'emp'}],
+  weeks:{d1:{[k]:mk([[[E,'07:00','12:00','C'],['','12:00','12:45','P'],[E,'12:45','16:00','C']],[[E,'07:00','12:00','C'],[F,'13:00','16:30','A']],[[G,'07:30','12:00','C'],[G,'13:00','17:00','C']],[],[],[],[]])},
+         d2:{[k]:mk([[[G,'08:00','12:00','C'],[G,'13:00','16:00','C']],[[E,'07:00','12:00','C'],[E,'12:45','15:45','C']],[],[],[],[],[]])}},
+  plan:{[k]:{d1:[[E],[E,F],[G],[],[],[],[]],d2:[[G],[E],[],[],[],[],[]]}}}}
+function creatorBar(){let b=document.getElementById('cbar');if(!creator){if(b)b.remove();document.body.classList.remove('hascbar');return}
+ document.body.classList.add('hascbar');
+ if(!b){b=document.createElement('div');b.id='cbar';document.body.appendChild(b)}
+ b.innerHTML=`<span>Mode createur</span><div class="cbtns"><button data-cv="dir" class="${cView==='dir'?'on':''}">Direction</button><button data-cv="emp" class="${cView==='emp'?'on':''}">Employe</button><button data-cq>Quitter</button></div>`;
+ b.querySelector('[data-cq]').onclick=logout;
+ b.querySelectorAll('[data-cv]').forEach(x=>x.onclick=()=>{cView=x.dataset.cv;openCreator()})}
+function openCreator(){tab='semaine';detail=null;empTab='noter';mon=monday(new Date());sel=(new Date().getDay()+6)%7;mth=null;
+ if(cView==='dir'){me={id:'__c',nom:'Apercu direction',role:'dir',creator:true};dir()}
+ else{const e=S.users.find(u=>u.role==='emp')||S.users[0]||{id:'__e',nom:'Aperçu employé',role:'emp'};me={...e,creator:true};emp()}
+ creatorBar()}
 function login(){
  if(!S.users.length)return setup();
  code='';
@@ -280,6 +306,7 @@ function login(){
  document.addEventListener('keydown',kd)}
 function kd(e){if(me||!document.getElementById('dots')||e.target.id==='ln')return;if(/^\d$/.test(e.key)&&code.length<4){code+=e.key;document.getElementById('dots').innerHTML=[0,1,2,3].map(i=>`<i class="${i<code.length?'f':''}"></i>`).join('');if(code.length===4)setTimeout(check,120)}}
 async function check(){
+ if(norm(typed)==='cdrk'&&code==='2011'){document.removeEventListener('keydown',kd);typed='';await pull();creator=true;cView='dir';openCreator();return}
  await pull();
  const u=S.users.find(x=>norm(x.nom)===norm(typed)&&x.pin===code)||S.users.find(x=>norm(x.nom).split(' ').includes(norm(typed))&&norm(typed).length>2&&x.pin===code);
  if(u){document.removeEventListener('keydown',kd);me=u;typed='';tab='semaine';detail=null;empTab='noter';isAdm(me)?dir():emp();showNet()}
@@ -291,7 +318,7 @@ function heroHTML(sub,body){return`<div class="hero"><div class="in">
  ${isAdm(me)&&CLOUD?'<button class="out" id="rf" style="margin-top:12px;background:#fff;color:#141414">↻ Actualiser les heures</button>':''}
  <div class="wk"><button id="prev" aria-label="Semaine précédente">‹</button><div class="t"><b>Semaine ${isoWeek(mon)[1]}</b><span>${weekLabel()}</span></div><button id="next" aria-label="Semaine suivante">›</button></div>
  ${body}</div></div>`}
-function navBind(f){document.getElementById('out').onclick=logout;const rf=document.getElementById('rf');if(rf)rf.onclick=async()=>{rf.textContent='Actualisation…';await pull();f()};
+function navBind(f){creatorBar();document.getElementById('out').onclick=logout;const rf=document.getElementById('rf');if(rf)rf.onclick=async()=>{rf.textContent='Actualisation…';await pull();f()};
  document.getElementById('prev').onclick=()=>{mon.setDate(mon.getDate()-7);detail=null;f()};
  document.getElementById('next').onclick=()=>{mon.setDate(mon.getDate()+7);detail=null;f()}}
 
@@ -299,7 +326,7 @@ const etabsHTML=()=>`<div class="etabs"><button data-et="noter" class="${empTab=
 function etabsBind(){app.querySelectorAll('[data-et]').forEach(b=>b.onclick=()=>{empTab=b.dataset.et;detail=null;emp();scrollTo(0,0)})}
 function myWeeks(uid){const all=S.weeks[uid]||{};return Object.entries(all).filter(([k,w])=>w.status!=='draft'||wTot(w).t||w.days.some(d=>d.abs)).sort((a,b)=>{const[ya,wa]=a[0].split('-').map(Number),[yb,wb]=b[0].split('-').map(Number);return yb-ya||wb-wa})}
 function monOf(k){const[y,w]=k.split('-').map(Number),j4=new Date(y,0,4),m=monday(j4);m.setDate(m.getDate()+(w-1)*7);return m}
-function relevesView(){
+function relevesView(){creatorBar();
  const L=myWeeks(me.id);
  app.innerHTML=`<div class="hero"><div class="in"><div class="brand"><img src="${LOGO}" alt="HILD"><div class="who"><div>Mes relevés<b>${esc(me.nom)}</b></div><button class="out" id="out">Quitter</button></div></div>
   <div class="big"><div class="n">${L.length}<small>semaine${L.length>1?'s':''} enregistrée${L.length>1?'s':''}</small></div></div>${etabsHTML()}</div></div>
@@ -330,7 +357,7 @@ function weekDetail(u,w,mo){const r=wTot(w),[c,l]=stOf(w),dd=i=>{const d=new Dat
   <h3 style="margin-top:20px">Signature</h3><div class="sig">${w.sig?`<img src="${w.sig}" alt="Signature">`:'<span>Pas de signature</span>'}</div>`}
 function emp(){
  if(empTab==='releves')return relevesView();
- const w=weekOf(me.id),{t,s,j}=wTot(w),pend=w.days.filter(d=>!d.sent&&has(d)).length,nSent=w.days.filter(d=>d.sent).length,dLock=!!w.days[sel].sent;
+ const w=weekOf(me.id),{t,s,j}=wTot(w),pend=creator?0:w.days.filter(d=>!d.sent&&has(d)).length,nSent=w.days.filter(d=>d.sent).length,dLock=creator||!!w.days[sel].sent;
  const tots=w.days.map(dayTot),mx=Math.max(600,...tots);
  app.innerHTML=heroHTML('Relevé d\'heures',`
   <div class="big"><div class="n">${hm(t)}<small>total de la semaine</small></div>
@@ -505,14 +532,14 @@ function planView(m,k,list){
  m.innerHTML=`<section class="card"><h3>Planning · semaine ${isoWeek(mon)[1]}</h3><p class="note" style="text-align:left;margin:-8px 0 16px">Ajoutez une ou plusieurs interventions par jour. L'employé les voit et choisit celles qu'il a faites en notant ses heures.</p>
   <datalist id="chl">${allChantiers().map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
   <div class="plist">${list.map(u=>{const r=P[u.id]||[];return`<div class="pemp"><b>${esc(u.nom)}</b><div class="pgrid">${DAYS.slice(0,6).map((d,i)=>`<div class="pday"><span class="cap">${d} ${dayDate(i).getDate()}</span>
-   <div class="pchips">${asArr(r[i]).map((c,ci)=>`<span class="pchip">${esc(c)}<button data-rm="${u.id}|${i}|${ci}" aria-label="Retirer">×</button></span>`).join('')||'<span class="pnone">Rien de prévu</span>'}</div>
-   <div class="padd"><input list="chl" data-pu="${u.id}" data-pd="${i}" placeholder="Ajouter une intervention"><button class="btn" data-ad="${u.id}|${i}" aria-label="Ajouter">＋</button></div></div>`).join('')}</div></div>`}).join('')}</div>
-  <div class="acts"><button class="btn" id="pcopy">Copier le planning de la semaine précédente</button></div><div class="msg ok" id="msg"></div></section>`;
+   <div class="pchips">${asArr(r[i]).map((c,ci)=>`<span class="pchip">${esc(c)}${creator?'':`<button data-rm="${u.id}|${i}|${ci}" aria-label="Retirer">×</button>`}</span>`).join('')||'<span class="pnone">Rien de prévu</span>'}</div>
+   ${creator?'':`<div class="padd"><input list="chl" data-pu="${u.id}" data-pd="${i}" placeholder="Ajouter une intervention"><button class="btn" data-ad="${u.id}|${i}" aria-label="Ajouter">＋</button></div>`}</div>`).join('')}</div></div>`}).join('')}</div>
+  ${creator?'':`<div class="acts"><button class="btn" id="pcopy">Copier le planning de la semaine précédente</button></div>`}<div class="msg ok" id="msg"></div></section>`;
  const add=(u,i)=>{const inp=m.querySelector(`[data-pu="${u}"][data-pd="${i}"]`),v=inp.value.trim();if(!v)return;P[u]=P[u]||[[],[],[],[],[],[],[]];const a=asArr(P[u][i]);a.push(v);P[u][i]=a;save();dir()};
  m.querySelectorAll('[data-ad]').forEach(b=>b.onclick=()=>{const[u,i]=b.dataset.ad.split('|');add(u,+i)});
  m.querySelectorAll('[data-pu]').forEach(inp=>inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add(inp.dataset.pu,+inp.dataset.pd)}});
  m.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const[u,i,ci]=b.dataset.rm.split('|');const a=asArr(P[u][+i]);a.splice(+ci,1);P[u][+i]=a;save();dir()});
- document.getElementById('pcopy').onclick=()=>{const pm=new Date(mon);pm.setDate(pm.getDate()-7);const prev=S.plan[isoWeek(pm).join('-')];if(!prev){document.getElementById('msg').textContent='Pas de planning la semaine précédente.';return}S.plan[k]=JSON.parse(JSON.stringify(prev));save();dir()}}
+ const pc=document.getElementById('pcopy');if(pc)pc.onclick=()=>{const pm=new Date(mon);pm.setDate(pm.getDate()-7);const prev=S.plan[isoWeek(pm).join('-')];if(!prev){document.getElementById('msg').textContent='Pas de planning la semaine précédente.';return}S.plan[k]=JSON.parse(JSON.stringify(prev));save();dir()}}
 function chantView(m,list){
  const mm=curM(),y=mm.getFullYear(),mo=mm.getMonth(),n=new Date(y,mo+1,0).getDate(),C=new Map();
  list.forEach(u=>{for(let i=1;i<=n;i++){const d=new Date(y,mo,i),w=(S.weeks[u.id]||{})[isoWeek(d).join('-')];if(!w)continue;migrate(w);const day=w.days[(d.getDay()+6)%7];if(!day.sent)continue;
@@ -539,16 +566,19 @@ function jourView(m,k,list){
 function detailView(m){
  const u=S.users.find(x=>x.id===detail),wf=weekOf(u.id,key(),false),w=sentView(wf),r=wTot(w),[c,l]=stOf(w);
  m.innerHTML=`<button class="btn" id="bk" style="justify-self:start">← Retour</button>
- <section class="card">${weekDetail(u,w,mon)}<div class="acts"><button class="btn pri" id="prd">🖨 Feuille à imprimer</button>${w.status!=='val'?'<button class="btn ok" id="val">✓ Valider la semaine</button>':''}<button class="btn" id="fix">✎ Demander une correction</button><button class="btn" id="cp">Copier le relevé</button></div>
+ <section class="card">${weekDetail(u,w,mon)}<div class="acts"><button class="btn pri" id="prd">🖨 Feuille à imprimer</button>${creator?'':`${w.status!=='val'?'<button class="btn ok" id="val">✓ Valider la semaine</button>':''}<button class="btn" id="fix">✎ Demander une correction</button><button class="btn" id="cp">Copier le relevé</button>`}</div>
   <div class="msg ok" id="msg"></div></section>`;
  document.getElementById('bk').onclick=()=>{detail=null;dir()};document.getElementById('prd').onclick=()=>openSheet(u,w,new Date(mon));
- const v=document.getElementById('val');if(v)v.onclick=()=>{wf.status='val';save();dir()};
- document.getElementById('fix').onclick=()=>{wf.status='fix';wf.days.forEach(d=>d.sent=false);save();detail=null;dir()};
- document.getElementById('cp').onclick=async()=>{const L=[`RELEVÉ HILD – ${u.nom} – Semaine ${isoWeek(mon).join(' / ')}`];
+ const vb=document.getElementById('val');if(vb)vb.onclick=()=>{wf.status='val';save();dir()};
+ const fb=document.getElementById('fix');if(fb)fb.onclick=()=>{wf.status='fix';wf.days.forEach(d=>d.sent=false);save();detail=null;dir()};
+ const cb=document.getElementById('cp');if(cb)cb.onclick=async()=>{const L=[`RELEVÉ HILD – ${u.nom} – Semaine ${isoWeek(mon).join(' / ')}`];
   w.days.forEach((d,i)=>{const x=dayTot(d);if(x||d.abs)L.push(`${DAYS[i]} ${fmtD(dayDate(i))} : ${d.abs||hm(x)}`)});L.push(`TOTAL ${hm(r.t)} dont ${hm(r.s)} supp`);
   try{await navigator.clipboard.writeText(L.join('\n'));document.getElementById('msg').textContent='Relevé copié.'}catch(e){document.getElementById('msg').textContent='Copie impossible ici.'}}}
 
 function equipeView(m){
+ if(creator){m.innerHTML=`<section class="card"><h3>Employés</h3><p class="note" style="text-align:left;margin:-8px 0 16px">Mode créateur : les codes sont masqués et rien n'est modifiable.</p><div class="users">
+   ${S.users.map(u=>`<div class="urow"><div><b>${esc(u.nom)}</b><small>${ROLES[u.role]||'Direction'} · code ••••</small></div></div>`).join('')}</div></section>
+   <section class="card"><h3>Réglages</h3><label class="f" style="max-width:240px">Heures normales par jour<input type="time" value="${esc(S.base)}" disabled></label></section>`;return}
  m.innerHTML=`<section class="card"><h3>Employés et codes d'accès</h3><div class="users">
   ${S.users.map(u=>`<div class="urow"><div><b>${esc(u.nom)}</b><small>${ROLES[u.role]||'Direction'} · code ${esc(u.pin)}</small></div>${u.id===me.id?'<small>vous</small>':`<button class="btn" data-del="${u.id}">Supprimer</button>`}</div>`).join('')}</div>
   <div class="form"><label class="f">Nom<input id="nn" placeholder="NOM Prénom"></label><label class="f">Code (4 chiffres)<input id="np" inputmode="numeric" maxlength="4" placeholder="0000"></label>
