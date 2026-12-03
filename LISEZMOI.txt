@@ -1,0 +1,47 @@
+HILD · HEURES - MISE EN LIGNE
+=============================
+
+Contenu du dossier
+- index.html    : l'application
+- config.js     : les réglages de la base de données (à remplir)
+- supabase.sql  : le script qui crée la base de données
+
+1) CRÉER LA BASE DE DONNÉES (gratuit) - pour que les heures des employés arrivent chez le patron
+   a. Allez sur supabase.com > "Start your project" > créez un compte.
+   b. "New project" : nom "hild-heures", choisissez un mot de passe, région "Europe (Frankfurt)" ou "Paris".
+   c. Menu de gauche > "SQL Editor" > "New query" > collez tout le contenu de supabase.sql > "Run".
+   d. Menu de gauche > "Project Settings" > "API" (ou "Data API" / "API Keys") : copiez
+      - "Project URL"            (ex : https://abcdefgh.supabase.co)
+      - la clé "anon" "public"   (longue suite de caractères)
+   e. Ouvrez config.js avec le Bloc-notes et collez-les entre les guillemets :
+        supabaseUrl: "https://abcdefgh.supabase.co",
+        supabaseKey: "eyJhbGciOi....."
+      Enregistrez.
+
+2) METTRE EN LIGNE SUR GITHUB PAGES (gratuit)
+   a. Allez sur github.com et créez un compte (ou connectez-vous).
+   b. En haut à droite "+" > "New repository".
+      Nom : hild-heures - cochez "Public" - "Create repository".
+   c. Sur la page du dépôt : "uploading an existing file".
+      Glissez index.html et config.js (pas besoin de supabase.sql ni de ce fichier) > "Commit changes".
+   d. Onglet "Settings" > menu "Pages".
+      Source : "Deploy from a branch" - Branch : "main" - dossier "/ (root)" > "Save".
+   e. Attendez 1 à 2 minutes et rechargez la page : l'adresse s'affiche, du type
+        https://VOTRE-NOM.github.io/hild-heures/
+
+3) PREMIER LANCEMENT
+   - Ouvrez l'adresse : l'appli demande de créer le compte de la direction (nom + code à 4 chiffres).
+   - Onglet "Employés et codes" : ajoutez chaque employé avec son code, et la secrétaire en accès "Direction".
+   - Envoyez l'adresse aux employés. Sur iPhone : Safari > Partager > "Sur l'écran d'accueil"
+     pour avoir l'icône HILD comme une vraie appli.
+
+4) MODIFIER L'APPLI PLUS TARD
+   Sur GitHub, ouvrez le fichier > icône crayon (ou "Add file" > "Upload files" pour remplacer) > "Commit changes".
+   Le site se met à jour en 1 à 2 minutes.
+
+BON À SAVOIR
+- Sans config.js rempli, l'appli marche en "mode local" : chaque téléphone garde ses heures pour lui.
+- Côté direction, touchez "Actualiser les heures" avant de valider, pour avoir les derniers envois.
+- Sécurité : c'est une appli simple pour une petite équipe. Les codes à 4 chiffres évitent qu'un employé
+  ouvre le compte d'un autre, mais une personne qui s'y connaît pourrait lire la base avec l'adresse du site.
+  Ne partagez pas l'adresse en dehors de l'entreprise.
